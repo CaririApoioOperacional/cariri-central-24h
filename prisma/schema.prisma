@@ -202,3 +202,16 @@ model GuardianDeviceLink {
  updatedBy String
  updatedAt DateTime @updatedAt
 }
+
+model WhatsAppConnectionState {
+ id String @id
+ autoReconnect Boolean @default(true)
+ wasWorking Boolean @default(false)
+ attempts Int @default(0)
+ nextAttemptAt DateTime?
+ lastStatus String @default("UNKNOWN")
+ lastCheckedAt DateTime?
+ lastConnectedAt DateTime?
+ lastRecoveryAt DateTime?
+ updatedAt DateTime @updatedAt
+}

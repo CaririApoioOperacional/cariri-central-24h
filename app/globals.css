@@ -184,3 +184,5 @@ button,a,input,select,textarea{transition:border-color .2s ease,background .2s e
 @media(max-width:1100px){.guardian-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.central-console .central-console-body{width:calc(100% - 20px);padding-top:10px}.central-console-grid{grid-template-columns:minmax(0,1fr);gap:9px}.central-widget,.central-whatsapp>.wa-overview{padding:11px}.guardian-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.guardian-kpi{padding:8px;gap:4px}.guardian-kpi small{min-height:24px}.guardian-kpi b{font-size:25px}.central-events .stats{grid-template-columns:repeat(3,minmax(0,1fr))}.central-events>.list{max-height:none;overflow:visible}.central-map .map-tech-list{max-height:none}.central-events .dashboard-head,.central-map .dashboard-head{flex-direction:row}.central-console-grid .wa-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:360px){.guardian-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.wa-recovery{display:flex;flex-direction:column;gap:3px;margin-top:8px;color:var(--muted);font-size:11px}.wa-recovery small{line-height:1.4}
