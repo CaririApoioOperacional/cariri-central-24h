@@ -248,6 +248,8 @@ model JbcCustomerLink {
   externalId String @id
   company String
   customerId String @unique
+  lastRevision Int @default(-1)
+  operationalStatus String @default("ACTIVE")
   reviewedBy String
   reviewedAt DateTime @default(now())
   @@index([company])
@@ -272,4 +274,15 @@ model JbcEnrollmentProposal {
   reviewedBy String?
   reviewedAt DateTime?
   @@index([status, expiresAt])
+}
+
+model JbcIntegrationAudit {
+  id String @id @default(cuid())
+  externalId String
+  action String
+  revision Int?
+  actor String
+  reason String?
+  createdAt DateTime @default(now())
+  @@index([externalId, createdAt])
 }
