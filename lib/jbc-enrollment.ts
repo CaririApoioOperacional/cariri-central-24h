@@ -3,7 +3,7 @@ import {session} from './auth';
 import {planPreview} from '../scripts/jbc-preview.mjs';
 
 export const enrollmentEnabled=()=>process.env.JBC_PREVIEW_ENABLED==='true' &&
-  process.env.JBC_ENROLLMENT_ENABLED==='true' && process.env.JBC_INTEGRATION_ENV==='isolated-test';
+  process.env.JBC_ENROLLMENT_ENABLED==='true' && ['isolated-test','shared-current'].includes(process.env.JBC_INTEGRATION_ENV||'');
 type Row={externalId:string;company:string;name:string;address:Record<string,string>;candidatePhones:string[]};
 const normalize=(p:string)=>{const d=p.replace(/[^0-9]/g,'');return d.length===10||d.length===11?'55'+d:d;};
 export async function approveEnrollment(id:string) {
@@ -28,7 +28,7 @@ export async function approveEnrollment(id:string) {
     if(claimed.count!==1) throw new Error('Proposta já revisada');
     // Transação única, sem apagar cadastros, atendimentos ou contatos.
     const contacts=await tx.whatsAppContact.findMany({take:10001,select:{phone:true,customerId:true}});
-    if(contacts.length>10000) throw new Error('Base excede limite da homologação');
+    if(contacts.length>10000) throw new Error('Base excede limite da integração');
     const owners=new Map<string,Set<string>>();
     for(const contact of contacts){
       const phone=normalize(contact.phone);
