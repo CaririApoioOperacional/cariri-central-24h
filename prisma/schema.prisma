@@ -172,6 +172,8 @@ model WhatsAppInbox {
  eventId String?
 }
 model WhatsAppOutgoing {
+ transportAccount String?
+ transportEpoch Int?
  department String?
  conversationPhone String?
  autoReply Boolean @default(false)
