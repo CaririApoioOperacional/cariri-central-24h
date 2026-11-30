@@ -2,7 +2,7 @@
 type Action={action:'status'}|{action:'contact';phone:string}|{action:'resolve_lid';chatId:string}|{action:'enqueue';id:string;chatId:string;body:string}|{action:'delivery';id:string};
 export function sharedGatewayEnabled(){
   return process.env.CARIRI_SHARED_WHATSAPP_ENABLED==='true' &&
-    process.env.CARIRI_SHARED_WHATSAPP_ENV==='isolated-test';
+    ['isolated-test','shared-current'].includes(process.env.CARIRI_SHARED_WHATSAPP_ENV||'');
 }
 export async function sharedGateway(action:Action){
   if(!sharedGatewayEnabled())throw Error('Compartilhamento desativado');
@@ -12,7 +12,7 @@ export async function sharedGateway(action:Action){
     throw Error('Configuração inválida');
   const res=await fetch(new URL('/integracao-whatsapp/gateway',origin),{
     method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},
-    body:JSON.stringify(action),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)
+    body:JSON.stringify(action),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(65000)
   });
   if(!res.ok)throw Error('Gateway indisponível');
   const data=await res.json();
