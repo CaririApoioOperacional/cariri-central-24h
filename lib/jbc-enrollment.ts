@@ -26,35 +26,66 @@ export async function approveEnrollment(id:string) {
     const claimed=await tx.jbcEnrollmentProposal.updateMany({where:{id,status:'PENDING',expiresAt:{gt:new Date()}},
       data:{status:'APPROVED',reviewedBy:admin.id,reviewedAt:new Date(),payload:{revision:p.revision,clientCount:snap.clients.length}}});
     if(claimed.count!==1) throw new Error('Proposta já revisada');
-    // Revalidação dentro da transação. Não vincula nem sobrescreve registros anteriores.
-    const linked=await tx.jbcCustomerLink.count({where:{externalId:{in:snap.clients.map(r=>r.externalId)}}});
-    if(linked) throw new Error('Cliente já vinculado; revisão manual necessária');
-    const contacts=await tx.whatsAppContact.findMany({take:10001,select:{phone:true}});
+    // Transação única, sem apagar cadastros, atendimentos ou contatos.
+    const contacts=await tx.whatsAppContact.findMany({take:10001,select:{phone:true,customerId:true}});
     if(contacts.length>10000) throw new Error('Base excede limite da homologação');
-    const phones=new Set(contacts.map(c=>normalize(c.phone)));
+    const owners=new Map<string,Set<string>>();
+    for(const contact of contacts){
+      const phone=normalize(contact.phone);
+      if(!owners.has(phone))owners.set(phone,new Set());
+      owners.get(phone)!.add(contact.customerId);
+    }
     const names=new Set<string>();
+    let created=0,updated=0;
     for(const row of snap.clients){
       const name=row.name.trim(), key=name.toLocaleLowerCase('pt-BR');
-      if(names.has(key)||await tx.customer.findFirst({where:{name:{equals:name,mode:'insensitive'}},select:{id:true}}))
+      const link=await tx.jbcCustomerLink.findUnique({where:{externalId:row.externalId}});
+      if(link&&(link.company!==row.company||link.operationalStatus!=='ACTIVE'||link.lastRevision>=snap.revision))
+        throw new Error('Vínculo fora do escopo, suspenso ou revisão já processada');
+      if(names.has(key)||await tx.customer.findFirst({where:{name:{equals:name,mode:'insensitive'},...(link?{id:{not:link.customerId}}:{})},select:{id:true}}))
         throw new Error('Nome existente ou duplicado; revisão manual necessária');
       names.add(key);
       const a=row.address;
       if(!a.street.trim()||!a.city.trim()||!a.state.trim()) throw new Error('Endereço incompleto');
+      const address=[a.street,a.number,a.complement,a.district,a.city,a.state,a.cep].filter(v=>v.trim()).join(', ');
       const candidates=[...new Set(row.candidatePhones)];
       for(const phone of candidates){
-        if(phones.has(phone)) throw new Error('Telefone em conflito; revisão manual necessária');
-        phones.add(phone);
+        const known=owners.get(phone);
+        if(known&&(!link||known.size!==1||!known.has(link.customerId)))
+          throw new Error('Telefone em conflito; revisão manual necessária');
       }
-      const customer=await tx.customer.create({data:{name,active:true}});
-      const address=[a.street,a.number,a.complement,a.district,a.city,a.state,a.cep].filter(v=>v.trim()).join(', ');
-      const site=await tx.site.create({data:{name:'Unidade principal',address,customerId:customer.id}});
-      await tx.jbcCustomerLink.create({data:{externalId:row.externalId,company:row.company,customerId:customer.id,reviewedBy:admin.id}});
-      await tx.jbcSiteLink.create({data:{externalSiteId:row.externalId+':principal',externalClientId:row.externalId,siteId:site.id,reviewedBy:admin.id}});
-      if(candidates.length) await tx.whatsAppContact.createMany({data:candidates.map(phone=>({
-        phone,name,customerId:customer.id,siteId:site.id,authorized:false
-      }))});
+      let customerId:string,siteId:string;
+      if(link){
+        const customer=await tx.customer.findUnique({where:{id:link.customerId}});
+        const siteLink=await tx.jbcSiteLink.findUnique({where:{externalSiteId:row.externalId+':principal'}});
+        if(!customer?.active||!siteLink||siteLink.externalClientId!==row.externalId)
+          throw new Error('Vínculo operacional inválido');
+        const site=await tx.site.findUnique({where:{id:siteLink.siteId}});
+        if(!site||site.customerId!==customer.id)throw new Error('Estabelecimento inválido');
+        if(site.address!==address&&(site.latitude!==null||site.longitude!==null))
+          throw new Error('Endereço com geolocalização exige revisão manual na Central');
+        customerId=customer.id;siteId=site.id;
+        await tx.customer.update({where:{id:customerId},data:{name}});
+        await tx.site.update({where:{id:siteId},data:{address}});
+        await tx.jbcCustomerLink.update({where:{externalId:row.externalId},data:{lastRevision:snap.revision,reviewedBy:admin.id,reviewedAt:new Date()}});
+        updated++;
+      }else{
+        const customer=await tx.customer.create({data:{name,active:true}});
+        const site=await tx.site.create({data:{name:'Unidade principal',address,customerId:customer.id}});
+        customerId=customer.id;siteId=site.id;
+        await tx.jbcCustomerLink.create({data:{externalId:row.externalId,company:row.company,customerId,lastRevision:snap.revision,reviewedBy:admin.id}});
+        await tx.jbcSiteLink.create({data:{externalSiteId:row.externalId+':principal',externalClientId:row.externalId,siteId,reviewedBy:admin.id}});
+        created++;
+      }
+      // Contatos anteriores, autorizações e vínculos de unidades são preservados.
+      for(const phone of candidates){
+        if(owners.has(phone))continue;
+        await tx.whatsAppContact.create({data:{phone,name,customerId,siteId,authorized:false}});
+        owners.set(phone,new Set([customerId]));
+      }
+      await tx.jbcIntegrationAudit.create({data:{externalId:row.externalId,action:link?'UPDATE':'CREATE',revision:snap.revision,actor:admin.id}});
     }
     // Não envia mensagens nem autoriza telefone. Erro em qualquer linha desfaz o lote.
-    return {alreadyApproved:false,count:snap.clients.length};
+    return {alreadyApproved:false,count:snap.clients.length,created,updated};
   },{isolationLevel:'Serializable',timeout:30000});
 }
