@@ -24,7 +24,7 @@ export async function approveEnrollment(id:string) {
     if(snap.revision!==p.revision||!snap.clients.length||snap.clients.length>100)
       throw new Error('Proposta inválida');
     const claimed=await tx.jbcEnrollmentProposal.updateMany({where:{id,status:'PENDING',expiresAt:{gt:new Date()}},
-      data:{status:'APPROVED',reviewedBy:admin.id,reviewedAt:new Date()}});
+      data:{status:'APPROVED',reviewedBy:admin.id,reviewedAt:new Date(),payload:{revision:p.revision,clientCount:snap.clients.length}}});
     if(claimed.count!==1) throw new Error('Proposta já revisada');
     // Revalidação dentro da transação. Não vincula nem sobrescreve registros anteriores.
     const linked=await tx.jbcCustomerLink.count({where:{externalId:{in:snap.clients.map(r=>r.externalId)}}});
