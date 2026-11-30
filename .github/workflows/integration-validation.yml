@@ -18,4 +18,6 @@ jobs:
       - run: npx prisma validate
       - run: npx prisma generate
       - run: npm run typecheck
-      - run: node --test scripts/jbc-preview.test.mjs scripts/jbc-transport.test.mjs
+      - run: node --test scripts/jbc-preview.test.mjs scripts/jbc-transport.test.mjs scripts/jbc-shared-gateway.test.mjs
+
+      - run: node --check scripts/whatsapp-worker.mjs && node --check scripts/start.mjs
