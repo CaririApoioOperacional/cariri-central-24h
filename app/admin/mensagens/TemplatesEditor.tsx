@@ -2,7 +2,7 @@
 import {useEffect,useState} from "react";import Link from "next/link";
 type T={key:string;label:string;group:string;body:string;enabled:boolean;variables:string[];updatedBy?:string|null;updatedAt?:string|null};
 const sample:Record<string,string>={protocolo:"TESTE-0001",estabelecimento:"Estabelecimento de exemplo",situacao:"Atendimento de teste",data_hora:"28/11/2026, 09:00:00",observacao:"Observação: Verificação de exemplo.",resultado:"Resultado de exemplo"};
-export default function TemplatesEditor(){const [rows,setRows]=useState<T[]>([]),[selected,setSelected]=useState("MENU"),[body,setBody]=useState(""),[enabled,setEnabled]=useState(true),[busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[phone,setPhone]=useState(""),[loaded,setLoaded]=useState(false);const item=rows.find(x=>x.key===selected);
+export default function TemplatesEditor(){const [rows,setRows]=useState<T[]>([]),[selected,setSelected]=useState("TRIAGE_MAIN"),[body,setBody]=useState(""),[enabled,setEnabled]=useState(true),[busy,setBusy]=useState(false),[msg,setMsg]=useState(""),[phone,setPhone]=useState(""),[loaded,setLoaded]=useState(false);const item=rows.find(x=>x.key===selected);
 async function load(key=selected){const r=await fetch("/api/whatsapp/templates",{cache:"no-store"});if(!r.ok)throw Error("Não foi possível carregar os modelos.");const list:T[]=await r.json();setRows(list);const t=list.find(x=>x.key===key);if(t){setBody(t.body);setEnabled(t.enabled)}setLoaded(true);}
 useEffect(()=>{void load().catch(e=>setMsg(e.message))},[]);
 function choose(key:string){if(item&&(body!==item.body||enabled!==item.enabled)&&!confirm("Descartar alterações não salvas?"))return;const t=rows.find(x=>x.key===key);if(t){setSelected(key);setBody(t.body);setEnabled(t.enabled);setMsg("");}}

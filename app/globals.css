@@ -186,3 +186,5 @@ button,a,input,select,textarea{transition:border-color .2s ease,background .2s e
 @media(max-width:360px){.guardian-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .wa-recovery{display:flex;flex-direction:column;gap:3px;margin-top:8px;color:var(--muted);font-size:11px}.wa-recovery small{line-height:1.4}
+
+.triage-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:7px;margin:10px 0}.triage-tiles a,.triage-tiles button{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:9px;text-decoration:none;text-align:left;font-size:11px;cursor:pointer}.triage-tiles b{font-size:21px}.triage-tiles .selected,.triage-tiles a:first-child{border-color:#ad353a}.triage-thread{display:grid;gap:8px;max-height:55vh;overflow:auto}.triage-message{padding:10px;background:#0c0e12;border:1px solid var(--line);border-radius:8px}.triage-message p{margin:5px 0}.wa-message .actions select{width:auto;max-width:100%;min-height:32px;font-size:11px}

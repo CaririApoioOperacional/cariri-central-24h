@@ -158,6 +158,9 @@ model StaffUser {
 }
 
 model WhatsAppInbox {
+ department String?
+ request Boolean @default(false)
+ closedAt DateTime?
  id String @id @default(cuid())
  externalId String @unique
  phone String
@@ -169,6 +172,10 @@ model WhatsAppInbox {
  eventId String?
 }
 model WhatsAppOutgoing {
+ department String?
+ conversationPhone String?
+ autoReply Boolean @default(false)
+ requiresAuthorized Boolean @default(false)
  dispatchId String?
  chatId String?
  id String @id @default(cuid())
@@ -213,5 +220,15 @@ model WhatsAppConnectionState {
  lastCheckedAt DateTime?
  lastConnectedAt DateTime?
  lastRecoveryAt DateTime?
+ updatedAt DateTime @updatedAt
+}
+
+model WhatsAppConversation {
+ phone String @id
+ department String @default("DIVERSE")
+ phase String @default("NEW")
+ subtype String?
+ paused Boolean @default(false)
+ updatedBy String?
  updatedAt DateTime @updatedAt
 }
