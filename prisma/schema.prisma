@@ -236,3 +236,28 @@ model WhatsAppConversation {
  updatedBy String?
  updatedAt DateTime @updatedAt
 }
+
+// Fase 3: tabelas exclusivas da integração. Nenhuma alteração nos modelos existentes.
+model JbcIntegrationNonce {
+  nonce String @id
+  expiresAt DateTime
+  @@index([expiresAt])
+}
+
+model JbcCustomerLink {
+  externalId String @id
+  company String
+  customerId String @unique
+  reviewedBy String
+  reviewedAt DateTime @default(now())
+  @@index([company])
+}
+
+model JbcSiteLink {
+  externalSiteId String @id
+  externalClientId String
+  siteId String @unique
+  reviewedBy String
+  reviewedAt DateTime @default(now())
+  @@index([externalClientId])
+}
