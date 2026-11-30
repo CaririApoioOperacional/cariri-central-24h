@@ -261,3 +261,15 @@ model JbcSiteLink {
   reviewedAt DateTime @default(now())
   @@index([externalClientId])
 }
+
+model JbcEnrollmentProposal {
+  id String @id @default(cuid())
+  revision Int
+  payload Json
+  status String @default("PENDING")
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  reviewedBy String?
+  reviewedAt DateTime?
+  @@index([status, expiresAt])
+}
