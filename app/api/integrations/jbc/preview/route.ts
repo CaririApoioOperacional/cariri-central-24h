@@ -67,18 +67,21 @@ export async function POST(req: Request) {
     }
     const links=new Map<string,string>();
     const staleLinks:string[]=[];
+    const companyConflicts:string[]=[];
+    const requestedCompanies=new Map((snapshot as {clients:Array<{externalId:string;company:string}>}).clients.map(row=>[row.externalId,row.company]));
     const externalIds=rows.map(row=>row.externalId);
     for(let i=0;i<externalIds.length;i+=500) {
-      const found=await prisma.jbcCustomerLink.findMany({where:{company:{in:[...allowedCompanies]},externalId:{in:externalIds.slice(i,i+500)}},select:{externalId:true,customerId:true}});
+      const found=await prisma.jbcCustomerLink.findMany({where:{company:{in:[...allowedCompanies]},externalId:{in:externalIds.slice(i,i+500)}},select:{externalId:true,customerId:true,company:true}});
       const customers=await prisma.customer.findMany({where:{id:{in:found.map(row=>row.customerId)},active:true},select:{id:true}});
       const active=new Set(customers.map(row=>row.id));
       for(const row of found) {
-        if(active.has(row.customerId)) links.set(row.externalId,row.customerId);
+        if(requestedCompanies.get(row.externalId)!==row.company) companyConflicts.push(row.externalId);
+        else if(active.has(row.customerId)) links.set(row.externalId,row.customerId);
         else staleLinks.push(row.externalId);
       }
     }
     return respond({...planPreview(snapshot,{allowedCompanies,links,existingPhones}),
       existingDatabaseChecked:true,existingPhoneFormatsChecked:['E164','E164_PLUS','NATIONAL'],
-      staleLinks,integrationMetadataWrites:1});
+      staleLinks,companyConflicts,integrationMetadataWrites:1});
   } catch { return respond({error:'integration unavailable'},503); }
 }
