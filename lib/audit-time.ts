@@ -1,0 +1,2 @@
+export function auditTime(value:Date|string|number){return new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Fortaleza",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(new Date(value));}
+export function duration(from?:string|null,to?:string|null){if(!from||!to)return "Não registrado";const n=Math.floor((Date.parse(to)-Date.parse(from))/1000);if(!Number.isFinite(n)||n<0)return "Não registrado";return [Math.floor(n/3600)+"h",Math.floor(n%3600/60)+"min",n%60+"s"].join(" ");}

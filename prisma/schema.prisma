@@ -184,6 +184,10 @@ model WhatsAppOutgoing {
  phone String
  body String
  status String @default("PENDING")
+ submittedAt DateTime?
+ deliveredConfirmedAt DateTime?
+ operator String?
+ sourceInboxId String?
  eventId String?
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
