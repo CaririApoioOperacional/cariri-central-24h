@@ -10,7 +10,7 @@ let activeSecret: string | undefined;
 const respond = (body: object, status = 200) => NextResponse.json(body,{status,headers:{'Cache-Control':'no-store'}});
 export async function POST(req: Request) {
   // Esta rota só é habilitada explicitamente em homologação isolada.
-  if (process.env.JBC_PREVIEW_ENABLED !== 'true' || process.env.JBC_INTEGRATION_ENV !== 'isolated-test')
+  if (process.env.JBC_PREVIEW_ENABLED !== 'true' || !['isolated-test','shared-current'].includes(process.env.JBC_INTEGRATION_ENV||''))
     return respond({error:'not found'},404);
   const secret = process.env.JBC_INTEGRATION_SECRET || '';
   if (Buffer.byteLength(secret) < 32) return respond({error:'unavailable'},503);
@@ -71,7 +71,7 @@ export async function POST(req: Request) {
     const requestedCompanies=new Map((snapshot as {clients:Array<{externalId:string;company:string}>}).clients.map(row=>[row.externalId,row.company]));
     const externalIds=rows.map(row=>row.externalId);
     for(let i=0;i<externalIds.length;i+=500) {
-      const found=await prisma.jbcCustomerLink.findMany({where:{company:{in:[...allowedCompanies]},externalId:{in:externalIds.slice(i,i+500)}},select:{externalId:true,customerId:true,company:true}});
+      const found=await prisma.jbcCustomerLink.findMany({where:{externalId:{in:externalIds.slice(i,i+500)}},select:{externalId:true,customerId:true,company:true}});
       const customers=await prisma.customer.findMany({where:{id:{in:found.map(row=>row.customerId)},active:true},select:{id:true}});
       const active=new Set(customers.map(row=>row.id));
       for(const row of found) {
@@ -82,7 +82,7 @@ export async function POST(req: Request) {
     }
     const result=planPreview(snapshot,{allowedCompanies,links,existingPhones});
     // Prévia apenas: a proposta expira e não cria cadastros até revisão humana.
-    const proposalEnabled=process.env.JBC_ENROLLMENT_ENABLED==='true' && rows.length>0 && rows.length<=100;
+    const proposalEnabled=process.env.JBC_ENROLLMENT_ENABLED==='true' && rows.length>0 && rows.length<=100 && staleLinks.length===0 && companyConflicts.length===0;
     const sourceRows=(snapshot as {clients:Array<{externalId:string;company:string;name:string;address:Record<string,string>;candidatePhones:string[]}>}).clients;
     const cleanPayload={version:1,source:'jbc-financeiro',mode:'preview',revision:result.revision,
       clients:sourceRows.map(r=>({externalId:r.externalId,company:r.company,name:r.name,
