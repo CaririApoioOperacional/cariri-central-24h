@@ -230,6 +230,7 @@ model WhatsAppConnectionState {
 }
 
 model WhatsAppConversation {
+ sourceAccount String?
  phone String @id
  department String @default("DIVERSE")
  phase String @default("NEW")
