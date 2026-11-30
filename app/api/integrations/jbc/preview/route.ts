@@ -80,8 +80,16 @@ export async function POST(req: Request) {
         else staleLinks.push(row.externalId);
       }
     }
-    return respond({...planPreview(snapshot,{allowedCompanies,links,existingPhones}),
+    const result=planPreview(snapshot,{allowedCompanies,links,existingPhones});
+    // Prévia apenas: a proposta expira e não cria cadastros até revisão humana.
+    const proposal=process.env.JBC_ENROLLMENT_ENABLED==='true' && rows.length>0 && rows.length<=100
+      ? await prisma.jbcEnrollmentProposal.create({data:{
+          revision:result.revision,payload:JSON.parse(body.toString('utf8')),
+          expiresAt:new Date(Date.now()+15*60*1000)
+        },select:{id:true,expiresAt:true}})
+      : null;
+    return respond({...result,proposal,
       existingDatabaseChecked:true,existingPhoneFormatsChecked:['E164','E164_PLUS','NATIONAL'],
-      staleLinks,companyConflicts,integrationMetadataWrites:1});
+      staleLinks,companyConflicts,integrationMetadataWrites:proposal?2:1});
   } catch { return respond({error:'integration unavailable'},503); }
 }
