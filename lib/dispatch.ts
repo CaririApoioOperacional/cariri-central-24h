@@ -1,3 +1,4 @@
+import {auditTime} from "./audit-time";
 import {Prisma} from "@prisma/client";
 import {prisma} from "./prisma";
 import {distanceKm,freshPosition,validCoordinates,GPS_FRESH_MS} from "./proximity";
@@ -21,7 +22,7 @@ export async function assignDispatch(eventId:string,technicianId:string|null,act
  const d=await tx.dispatch.create({data:{eventId,technicianId:selected.t.id}});
  await tx.audit.create({data:{eventId,action:(automatic?"DISPATCH_AUTO: ":"DISPATCH_SENT: ")+selected.t.name+(selected.km!==null?" • "+selected.km.toFixed(2)+" km em linha reta":""),actor}});
  const phone=phoneNumber(selected.t.phone||"");
- const message=renderTemplate(await loadTemplates(tx),"TECHNICIAN",{protocolo:e.protocol});
+ const message=renderTemplate(await loadTemplates(tx),"TECHNICIAN",{protocolo:e.protocol,data_hora:auditTime(d.createdAt)});
  if(message&&/^\d{12,15}$/.test(phone)){await tx.whatsAppOutgoing.create({data:{dispatchId:d.id,eventId,phone,dedupKey:"dispatch:"+d.id,body:message,status:"PENDING"}});}
  else if(message)await tx.audit.create({data:{eventId,action:"WHATSAPP_TECNICO_SEM_NUMERO_VALIDO",actor}});
  return {...d,technicianName:selected.t.name,distanceKm:selected.km};
