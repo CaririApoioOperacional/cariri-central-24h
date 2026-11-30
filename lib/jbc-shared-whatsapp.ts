@@ -1,5 +1,5 @@
 // Cliente do gateway futuro. Não substitui WAHA atual nem inicia processos.
-type Action={action:'status'}|{action:'contact';phone:string}|{action:'resolve_lid';chatId:string};
+type Action={action:'status'}|{action:'contact';phone:string}|{action:'resolve_lid';chatId:string}|{action:'enqueue';id:string;chatId:string;body:string}|{action:'delivery';id:string};
 export function sharedGatewayEnabled(){
   return process.env.CARIRI_SHARED_WHATSAPP_ENABLED==='true' &&
     process.env.CARIRI_SHARED_WHATSAPP_ENV==='isolated-test';
