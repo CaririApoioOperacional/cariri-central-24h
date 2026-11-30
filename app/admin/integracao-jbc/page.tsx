@@ -21,10 +21,10 @@ export default async function Page({searchParams}:{searchParams:Promise<{result?
   const proposals=await prisma.jbcEnrollmentProposal.findMany({where:{status:'PENDING',expiresAt:{gt:new Date()}},orderBy:{createdAt:'desc'},take:20});
   return <main style={{padding:24,maxWidth:1000,margin:'auto'}}>
     <h1>Integração JBC Financeiro</h1>
-    <p>Homologação isolada • Inclusão inicial de novos clientes</p>
+    <p>Homologação isolada • Inclusão e atualização de clientes</p>
     <p>Confira todos os registros. Telefones importados ficam sem autorização operacional até revisão específica.</p>
     {result==='ok'&&<p role="status">Proposta aprovada.</p>}
-    {result==='blocked'&&<p role="alert">Inclusão bloqueada: confira conflitos, endereço, escopo ou validade. Nenhum registro parcial foi confirmado.</p>}
+    {result==='blocked'&&<p role="alert">Alteração bloqueada: confira conflitos, endereço, escopo ou validade. Nenhum registro parcial foi confirmado.</p>}
     {result==='review'&&<p role="alert">Confirme a revisão antes de aprovar.</p>}
     {!proposals.length&&<p>Nenhuma proposta disponível.</p>}
     {proposals.map(p=>{
@@ -35,7 +35,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{result?
         <div style={{overflowX:'auto'}}><table style={{width:'100%'}}><thead><tr><th>Cliente</th><th>Empresa</th><th>Endereço</th><th>Telefones candidatos</th></tr></thead><tbody>
         {rows.map(row=><tr key={row.externalId}><td>{row.name}</td><td>{row.company}</td><td>{Object.values(row.address).filter(Boolean).join(', ')}</td><td>{row.candidatePhones.join(', ')||'Sem telefone'}</td></tr>)}
         </tbody></table></div>
-        <form action={approve}><input type="hidden" name="id" value={p.id}/><label><input type="checkbox" required name="confirm" value="yes"/> Revisei os dados e autorizo a criação dos novos cadastros, sem autorização operacional dos telefones.</label><p><button type="submit">Aprovar inclusão</button></p></form>
+        <form action={approve}><input type="hidden" name="id" value={p.id}/><label><input type="checkbox" required name="confirm" value="yes"/> Revisei os dados e autorizo a inclusão ou atualização dos cadastros, preservando autorizações existentes e sem autorizar novos telefones.</label><p><button type="submit">Aprovar sincronização</button></p></form>
       </section>
     })}
   </main>;
