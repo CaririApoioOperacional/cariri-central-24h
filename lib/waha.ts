@@ -1,7 +1,15 @@
 import {prisma} from "./prisma";
+import {sharedGateway,sharedGatewayEnabled} from "./jbc-shared-whatsapp";
 import {loadTemplates,renderEvent} from "./whatsapp-templates";
-export const configured=()=>!!(process.env.CARIRI_WHATSAPP_URL&&process.env.CARIRI_WHATSAPP_KEY);
-export async function waha(path:string,method="GET",body?:unknown){if(!configured())throw Error("WhatsApp não configurado");return fetch(process.env.CARIRI_WHATSAPP_URL!.replace(/\/$/,"")+path,{method,headers:{"X-Api-Key":process.env.CARIRI_WHATSAPP_KEY!,"Content-Type":"application/json","Accept":"application/json"},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",signal:AbortSignal.timeout(12000)});}
+export const configured=()=>sharedGatewayEnabled()||!!(process.env.CARIRI_WHATSAPP_URL&&process.env.CARIRI_WHATSAPP_KEY);
+export async function waha(path:string,method="GET",body?:unknown){if(sharedGatewayEnabled()){
+ if(method!=="GET"||body!==undefined)return Response.json({error:"Gerencie a conexão pelo JBC Financeiro"},{status:403});
+ try{
+ if(path==="/api/sessions/default"){const s=await sharedGateway({action:"status"});return Response.json({status:s.status,me:{id:s.accountId},shared:true});}
+ const lid=path.match(/^\/api\/default\/lids\/([^/]+)$/);if(lid)return Response.json(await sharedGateway({action:"resolve_lid",chatId:decodeURIComponent(lid[1])}));
+ return Response.json({error:"Operação indisponível no modo compartilhado"},{status:403});
+ }catch{return Response.json({error:"Conexão compartilhada indisponível"},{status:503});}
+ }if(!configured())throw Error("WhatsApp não configurado");return fetch(process.env.CARIRI_WHATSAPP_URL!.replace(/\/$/,"")+path,{method,headers:{"X-Api-Key":process.env.CARIRI_WHATSAPP_KEY!,"Content-Type":"application/json","Accept":"application/json"},body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",signal:AbortSignal.timeout(12000)});}
 export function phoneNumber(phone:string){const p=phone.replace(/\D/g,"");return p.length===10||p.length===11?"55"+p:p;}
 export function ackStatus(ack:unknown,name:unknown){if(ack===3||ack===4||name==="READ"||name==="PLAYED")return "READ";if(ack===2||name==="DEVICE")return "DELIVERED";if(ack===1||name==="SERVER")return "SERVER";if(ack===-1||name==="ERROR")return "FAILED";return "SUBMITTED";}
 export async function sendTracked(phone:string,body:string,dedupKey:string,eventId?:string,chatId?:string){if(!configured())return;try{await prisma.whatsAppOutgoing.create({data:{phone,body,dedupKey,eventId,chatId,status:"PENDING"}})}catch(e:any){if(e?.code!=="P2002")throw e;}}

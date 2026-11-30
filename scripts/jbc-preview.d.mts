@@ -1,0 +1,1 @@
+export function planPreview(snapshot: unknown, options: {allowedCompanies: Set<string>; links?: Map<string,string>; existingPhones?: Set<string>}): {mode: string; revision: number; plans: unknown[]; writes: number; missingLinks: string[]; automaticRevocations: number};
