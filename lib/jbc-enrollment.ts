@@ -7,9 +7,17 @@ export const enrollmentEnabled=()=>process.env.JBC_PREVIEW_ENABLED==='true' &&
 type Row={externalId:string;company:string;name:string;address:Record<string,string>;candidatePhones:string[];authorizedPhones?:string[]};
 const normalize=(p:string)=>{const d=p.replace(/[^0-9]/g,'');return d.length===10||d.length===11?'55'+d:d;};
 export async function approveEnrollment(id:string) {
-  if(!enrollmentEnabled()) throw new Error('Integração desativada');
   const admin=await session();
   if(admin?.role!=='ADMIN') throw new Error('Acesso negado');
+  return applyEnrollment(id,admin.id);
+}
+// Invocado exclusivamente pela rota que verifica a assinatura HMAC do JBC.
+export async function applySignedEnrollment(id:string) {
+  if(process.env.JBC_INTEGRATION_ENV!=='shared-current') throw new Error('Sincronização automática indisponível');
+  return applyEnrollment(id,'JBC_SYNC');
+}
+async function applyEnrollment(id:string,actor:string) {
+  if(!enrollmentEnabled()) throw new Error('Integração desativada');
   if(!/^[a-zA-Z0-9_-]{1,128}$/.test(id)) throw new Error('Proposta inválida');
   const companies:unknown=JSON.parse(process.env.JBC_INTEGRATION_COMPANIES||'[]');
   if(!Array.isArray(companies)||!companies.length||!companies.every(c=>typeof c==='string'&&c.trim()))
@@ -24,7 +32,7 @@ export async function approveEnrollment(id:string) {
     if(snap.revision!==p.revision||!snap.clients.length||snap.clients.length>100)
       throw new Error('Proposta inválida');
     const claimed=await tx.jbcEnrollmentProposal.updateMany({where:{id,status:'PENDING',expiresAt:{gt:new Date()}},
-      data:{status:'APPROVED',reviewedBy:admin.id,reviewedAt:new Date(),payload:{revision:p.revision,clientCount:snap.clients.length}}});
+      data:{status:'APPROVED',reviewedBy:actor,reviewedAt:new Date(),payload:{revision:p.revision,clientCount:snap.clients.length}}});
     if(claimed.count!==1) throw new Error('Proposta já revisada');
     // Transação única, sem apagar cadastros, atendimentos ou contatos.
     const contacts=await tx.whatsAppContact.findMany({take:10001,select:{phone:true,customerId:true}});
@@ -40,8 +48,9 @@ export async function approveEnrollment(id:string) {
     for(const row of snap.clients){
       const name=row.name.trim(), key=name.toLocaleLowerCase('pt-BR');
       const link=await tx.jbcCustomerLink.findUnique({where:{externalId:row.externalId}});
-      if(link&&(link.company!==row.company||link.operationalStatus!=='ACTIVE'||link.lastRevision>=snap.revision))
-        throw new Error('Vínculo fora do escopo, suspenso ou revisão já processada');
+      if(link&&(link.company!==row.company||link.operationalStatus!=='ACTIVE'))
+        throw new Error('Vínculo fora do escopo ou suspenso');
+      if(link&&link.lastRevision>=snap.revision)continue;
       if(names.has(key)||await tx.customer.findFirst({where:{name:{equals:name,mode:'insensitive'},...(link?{id:{not:link.customerId}}:{})},select:{id:true}}))
         throw new Error('Nome existente ou duplicado; revisão manual necessária');
       names.add(key);
@@ -67,14 +76,14 @@ export async function approveEnrollment(id:string) {
         customerId=customer.id;siteId=site.id;
         await tx.customer.update({where:{id:customerId},data:{name}});
         await tx.site.update({where:{id:siteId},data:{address}});
-        await tx.jbcCustomerLink.update({where:{externalId:row.externalId},data:{lastRevision:snap.revision,reviewedBy:admin.id,reviewedAt:new Date()}});
+        await tx.jbcCustomerLink.update({where:{externalId:row.externalId},data:{lastRevision:snap.revision,reviewedBy:actor,reviewedAt:new Date()}});
         updated++;
       }else{
         const customer=await tx.customer.create({data:{name,active:true}});
         const site=await tx.site.create({data:{name:'Unidade principal',address,customerId:customer.id}});
         customerId=customer.id;siteId=site.id;
-        await tx.jbcCustomerLink.create({data:{externalId:row.externalId,company:row.company,customerId,lastRevision:snap.revision,reviewedBy:admin.id}});
-        await tx.jbcSiteLink.create({data:{externalSiteId:row.externalId+':principal',externalClientId:row.externalId,siteId,reviewedBy:admin.id}});
+        await tx.jbcCustomerLink.create({data:{externalId:row.externalId,company:row.company,customerId,lastRevision:snap.revision,reviewedBy:actor}});
+        await tx.jbcSiteLink.create({data:{externalSiteId:row.externalId+':principal',externalClientId:row.externalId,siteId,reviewedBy:actor}});
         created++;
       }
       // Contatos anteriores, autorizações e vínculos de unidades são preservados.
@@ -87,7 +96,7 @@ export async function approveEnrollment(id:string) {
         await tx.whatsAppContact.create({data:{phone,name,customerId,siteId,authorized}});
         owners.set(phone,new Set([customerId]));
       }
-      await tx.jbcIntegrationAudit.create({data:{externalId:row.externalId,action:link?'UPDATE':'CREATE',revision:snap.revision,actor:admin.id}});
+      await tx.jbcIntegrationAudit.create({data:{externalId:row.externalId,action:link?'UPDATE':'CREATE',revision:snap.revision,actor:actor}});
     }
     // Não envia mensagens; autoriza apenas os números explicitamente revisados. Erro em qualquer linha desfaz o lote.
     return {alreadyApproved:false,count:snap.clients.length,created,updated};
