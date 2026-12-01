@@ -18,7 +18,7 @@ export async function POST(req:Request){
  try{const row=await prisma.$transaction(async tx=>{
  const m=await tx.whatsAppInbox.findUnique({where:{id:b.id}});
  if(!m||m.closedAt||m.department!=="CENTRAL"||!m.siteId||!/^\d{12,15}$/.test(m.phone))throw Error("Conversa Central inválida");
- await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${m.phone})::bigint)`;
+ await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtext(${m.phone})::bigint)`;
  const c=await tx.whatsAppConversation.findUnique({where:{phone:m.phone}});
  if(!c||c.department!=="CENTRAL"||!c.paused)throw Error("Assuma o atendimento antes de responder");
  const site=await tx.site.findUnique({where:{id:m.siteId},include:{customer:{include:{contacts:true}}}});
