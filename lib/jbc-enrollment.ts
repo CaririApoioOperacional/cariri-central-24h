@@ -71,16 +71,16 @@ async function applyEnrollment(id:string,actor:string) {
           throw new Error('Vínculo operacional inválido');
         const site=await tx.site.findUnique({where:{id:siteLink.siteId}});
         if(!site||site.customerId!==customer.id)throw new Error('Estabelecimento inválido');
-        if(site.address!==address&&(site.latitude!==null||site.longitude!==null))
+        if(site.address!==address&&site.geocodeSource!=='ADDRESS_AUTO'&&(site.latitude!==null||site.longitude!==null))
           throw new Error('Endereço com geolocalização exige revisão manual na Central');
         customerId=customer.id;siteId=site.id;
         await tx.customer.update({where:{id:customerId},data:{name}});
-        await tx.site.update({where:{id:siteId},data:{address}});
+        await tx.site.update({where:{id:siteId},data:{address,...(site.address!==address?{latitude:null,longitude:null,geocodeSource:null,geocodeStatus:'PENDING',geocodeNextAt:null}:{})}});
         await tx.jbcCustomerLink.update({where:{externalId:row.externalId},data:{lastRevision:snap.revision,reviewedBy:actor,reviewedAt:new Date()}});
         updated++;
       }else{
         const customer=await tx.customer.create({data:{name,active:true}});
-        const site=await tx.site.create({data:{name:'Unidade principal',address,customerId:customer.id}});
+        const site=await tx.site.create({data:{name:'Unidade principal',address,customerId:customer.id,geocodeStatus:'PENDING'}});
         customerId=customer.id;siteId=site.id;
         await tx.jbcCustomerLink.create({data:{externalId:row.externalId,company:row.company,customerId,lastRevision:snap.revision,reviewedBy:actor}});
         await tx.jbcSiteLink.create({data:{externalSiteId:row.externalId+':principal',externalClientId:row.externalId,siteId,reviewedBy:actor}});

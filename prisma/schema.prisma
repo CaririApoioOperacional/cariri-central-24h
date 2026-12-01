@@ -56,6 +56,9 @@ model Site {
   address String?
   latitude Float?
   longitude Float?
+  geocodeSource String?
+  geocodeStatus String?
+  geocodeNextAt DateTime?
   customerId String
   customer Customer @relation(fields: [customerId], references: [id])
   events Event[]
