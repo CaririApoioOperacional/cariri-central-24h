@@ -4,7 +4,7 @@ import {prisma} from '../../../lib/prisma';
 import {approveEnrollment,enrollmentEnabled} from '../../../lib/jbc-enrollment';
 
 export const dynamic='force-dynamic';
-type Row={externalId:string;name:string;company:string;address:Record<string,string>;candidatePhones:string[]};
+type Row={externalId:string;name:string;company:string;address:Record<string,string>;candidatePhones:string[];authorizedPhones?:string[]};
 async function approve(form:FormData){
   'use server';
   const id=form.get('id');
@@ -23,7 +23,7 @@ export default async function Page({searchParams}:{searchParams:Promise<{result?
     <h1>Integração JBC Financeiro</h1>
     <p><a href="/admin">Voltar à Administração</a> · <a href="https://jbcfinanceiro.up.railway.app/integracao-whatsapp">Gerenciar WhatsApp no JBC</a></p>
     <p>Inclusão e atualização de clientes</p>
-    <p>Confira todos os registros. Telefones importados ficam sem autorização operacional até revisão específica.</p>
+    <p>Confira todos os registros. Os números marcados como autorizados no JBC serão liberados após esta aprovação. Telefones financeiros não são liberados automaticamente.</p>
     {result==='ok'&&<p role="status">Proposta aprovada.</p>}
     {result==='blocked'&&<p role="alert">Alteração bloqueada: confira conflitos, endereço, escopo ou validade. Nenhum registro parcial foi confirmado.</p>}
     {result==='review'&&<p role="alert">Confirme a revisão antes de aprovar.</p>}
@@ -33,10 +33,10 @@ export default async function Page({searchParams}:{searchParams:Promise<{result?
       return <section key={p.id} style={{border:'1px solid #888',padding:16,marginBlock:16,borderRadius:8}}>
         <h2>Proposta • {rows.length} cliente(s)</h2>
         <p>Revisão financeira: {p.revision} • Expira: {p.expiresAt.toISOString()}</p>
-        <div style={{overflowX:'auto'}}><table style={{width:'100%'}}><thead><tr><th>Cliente</th><th>Empresa</th><th>Endereço</th><th>Telefones candidatos</th></tr></thead><tbody>
-        {rows.map(row=><tr key={row.externalId}><td>{row.name}</td><td>{row.company}</td><td>{Object.values(row.address).filter(Boolean).join(', ')}</td><td>{row.candidatePhones.join(', ')||'Sem telefone'}</td></tr>)}
+        <div style={{overflowX:'auto'}}><table style={{width:'100%'}}><thead><tr><th>Cliente</th><th>Empresa</th><th>Endereço</th><th>Telefones e autorização solicitada</th></tr></thead><tbody>
+        {rows.map(row=><tr key={row.externalId}><td>{row.name}</td><td>{row.company}</td><td>{Object.values(row.address).filter(Boolean).join(', ')}</td><td>{row.candidatePhones.length?row.candidatePhones.map(phone=><div key={phone}>{phone} — {(row.authorizedPhones||[]).includes(phone)?'Autorizar':'Sem autorização'}</div>):'Sem telefone'}</td></tr>)}
         </tbody></table></div>
-        <form action={approve}><input type="hidden" name="id" value={p.id}/><label><input type="checkbox" required name="confirm" value="yes"/> Revisei os dados e autorizo a inclusão ou atualização dos cadastros, preservando autorizações existentes e sem autorizar novos telefones.</label><p><button type="submit">Aprovar sincronização</button></p></form>
+        <form action={approve}><input type="hidden" name="id" value={p.id}/><label><input type="checkbox" required name="confirm" value="yes"/> Revisei os dados e autorizo a inclusão ou atualização dos cadastros, autorizando exclusivamente os números marcados no JBC e preservando as demais autorizações existentes.</label><p><button type="submit">Aprovar sincronização</button></p></form>
       </section>
     })}
   </main>;
