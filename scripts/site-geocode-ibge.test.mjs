@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import {matchCsv} from "./site-geocode-ibge.mjs";
+const h="NOM_TIPO_SEGLOGR;NOM_TITULO_SEGLOGR;NOM_SEGLOGR;NUM_ENDERECO;DSC_MODIFICADOR;CEP;LATITUDE;LONGITUDE;NV_GEO_COORD\n";
+const p={street:"Rua Exemplo",number:"100",cep:"63000000"};
+const row="RUA;;EXEMPLO;100;;63000000;-7.2;-39.3;1\n";
+assert.deepEqual(matchCsv(h+row,p),{latitude:-7.2,longitude:-39.3});
+assert.equal(matchCsv(h+row.replace(";1\n",";3\n"),p),null);
+assert.equal(matchCsv(h+row,{...p,number:"101"}),null);
+assert.equal(matchCsv(h+row,{...p,cep:"63000001"}),null);
+assert.equal(matchCsv(h+row+row.replace("-7.2","-7.21"),p),null);
+console.log("CNEFE: 5 verificações aprovadas");
