@@ -2,6 +2,7 @@ import {NextResponse} from 'next/server';
 import {makeVerifier, MAX_BODY} from '../../../../../scripts/jbc-transport.mjs';
 import {prisma} from '../../../../../lib/prisma';
 import {applySignedEnrollment} from '../../../../../lib/jbc-enrollment';
+import {reconcileJbcClients,validateManifest} from '../../../../../lib/jbc-revocation';
 import {planPreview} from '../../../../../scripts/jbc-preview.mjs';
 
 export const runtime = 'nodejs';
@@ -39,10 +40,14 @@ export async function POST(req: Request) {
   if (!verify(body,req.headers)) return respond({error:'unauthorized'},401);
   const allowedCompanies=new Set<string>(scope);
   let snapshot: unknown;
-  let preliminary: ReturnType<typeof planPreview>;
+  let preliminary: ReturnType<typeof planPreview>|undefined;
+  let manifest: ReturnType<typeof validateManifest>|undefined;
   try {
     snapshot=JSON.parse(body.toString('utf8'));
-    preliminary=planPreview(snapshot,{allowedCompanies});
+    if((snapshot as {mode?:string})?.mode==='reconcile'){
+      if(process.env.JBC_INTEGRATION_ENV!=='shared-current'||process.env.JBC_ENROLLMENT_ENABLED!=='true')return respond({error:'not found'},404);
+      manifest=validateManifest(snapshot,allowedCompanies);
+    }else preliminary=planPreview(snapshot,{allowedCompanies});
   } catch { return respond({error:'invalid snapshot or scope'},400); }
   // Banco isolado: chave única impede replay mesmo entre processos.
   // Nenhum registro operacional ou financeiro será alterado.
@@ -52,6 +57,8 @@ export async function POST(req: Request) {
     await prisma.jbcIntegrationNonce.deleteMany({where:{expiresAt:{lt:new Date()}}});
     const claimed=await prisma.jbcIntegrationNonce.createMany({data:[{nonce,expiresAt}],skipDuplicates:true});
     if (claimed.count!==1) return respond({error:'unauthorized'},401);
+    if(manifest)return respond(await reconcileJbcClients(manifest));
+    if(!preliminary)return respond({error:'invalid snapshot'},400);
     const rows=preliminary.plans as Array<{externalId:string;candidatePhones:Array<{phone:string}>}>;
     const candidates=[...new Set(rows.flatMap(row=>row.candidatePhones.map(p=>p.phone)))];
     const existingPhones=new Set<string>();
