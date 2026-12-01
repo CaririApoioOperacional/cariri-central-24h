@@ -230,6 +230,7 @@ model WhatsAppConnectionState {
 }
 
 model WhatsAppConversation {
+ activeEventId String?
  selectedSiteId String?
  offeredSiteIds String[] @default([])
  sourceAccount String?
