@@ -83,12 +83,12 @@ export async function POST(req: Request) {
     const result=planPreview(snapshot,{allowedCompanies,links,existingPhones});
     // Prévia apenas: a proposta expira e não cria cadastros até revisão humana.
     const proposalEnabled=process.env.JBC_ENROLLMENT_ENABLED==='true' && rows.length>0 && rows.length<=100 && staleLinks.length===0 && companyConflicts.length===0;
-    const sourceRows=(snapshot as {clients:Array<{externalId:string;company:string;name:string;address:Record<string,string>;candidatePhones:string[]}>}).clients;
+    const sourceRows=(snapshot as {clients:Array<{externalId:string;company:string;name:string;address:Record<string,string>;candidatePhones:string[];authorizedPhones?:string[]}>}).clients;
     const cleanPayload={version:1,source:'jbc-financeiro',mode:'preview',revision:result.revision,
       clients:sourceRows.map(r=>({externalId:r.externalId,company:r.company,name:r.name,
         address:{street:r.address.street,number:r.address.number,complement:r.address.complement,
           district:r.address.district,city:r.address.city,state:r.address.state,cep:r.address.cep},
-        candidatePhones:[...new Set(r.candidatePhones)]}))};
+        candidatePhones:[...new Set(r.candidatePhones)],authorizedPhones:[...new Set(r.authorizedPhones||[])]}))};
     if(proposalEnabled) await prisma.jbcEnrollmentProposal.deleteMany({where:{status:'PENDING',expiresAt:{lt:new Date()}}});
     const proposal=proposalEnabled
       ? await prisma.jbcEnrollmentProposal.create({data:{
