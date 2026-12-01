@@ -1,6 +1,7 @@
 import {NextResponse} from 'next/server';
 import {makeVerifier, MAX_BODY} from '../../../../../scripts/jbc-transport.mjs';
 import {prisma} from '../../../../../lib/prisma';
+import {applySignedEnrollment} from '../../../../../lib/jbc-enrollment';
 import {planPreview} from '../../../../../scripts/jbc-preview.mjs';
 
 export const runtime = 'nodejs';
@@ -96,7 +97,12 @@ export async function POST(req: Request) {
           expiresAt:new Date(Date.now()+15*60*1000)
         },select:{id:true,expiresAt:true}})
       : null;
-    return respond({...result,proposal,
+    let automatic=null;
+    if(proposal && process.env.JBC_INTEGRATION_ENV==='shared-current'){
+      try{automatic={status:'SYNCED',...(await applySignedEnrollment(proposal.id))};}
+      catch{automatic={status:'REVIEW_REQUIRED'};}
+    }
+    return respond({...result,proposal,automatic,
       existingDatabaseChecked:true,existingPhoneFormatsChecked:['E164','E164_PLUS','NATIONAL'],
       staleLinks,companyConflicts,integrationMetadataWrites:proposal?2:1});
   } catch { return respond({error:'integration unavailable'},503); }
