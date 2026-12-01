@@ -4,7 +4,7 @@ import {planPreview} from '../scripts/jbc-preview.mjs';
 
 export const enrollmentEnabled=()=>process.env.JBC_PREVIEW_ENABLED==='true' &&
   process.env.JBC_ENROLLMENT_ENABLED==='true' && ['isolated-test','shared-current'].includes(process.env.JBC_INTEGRATION_ENV||'');
-type Row={externalId:string;company:string;name:string;address:Record<string,string>;candidatePhones:string[]};
+type Row={externalId:string;company:string;name:string;address:Record<string,string>;candidatePhones:string[];authorizedPhones?:string[]};
 const normalize=(p:string)=>{const d=p.replace(/[^0-9]/g,'');return d.length===10||d.length===11?'55'+d:d;};
 export async function approveEnrollment(id:string) {
   if(!enrollmentEnabled()) throw new Error('Integração desativada');
@@ -79,13 +79,17 @@ export async function approveEnrollment(id:string) {
       }
       // Contatos anteriores, autorizações e vínculos de unidades são preservados.
       for(const phone of candidates){
-        if(owners.has(phone))continue;
-        await tx.whatsAppContact.create({data:{phone,name,customerId,siteId,authorized:false}});
+        const authorized=(row.authorizedPhones||[]).includes(phone);
+        if(owners.has(phone)){
+          if(authorized)await tx.whatsAppContact.updateMany({where:{customerId,phone,siteId},data:{authorized:true}});
+          continue;
+        }
+        await tx.whatsAppContact.create({data:{phone,name,customerId,siteId,authorized}});
         owners.set(phone,new Set([customerId]));
       }
       await tx.jbcIntegrationAudit.create({data:{externalId:row.externalId,action:link?'UPDATE':'CREATE',revision:snap.revision,actor:admin.id}});
     }
-    // Não envia mensagens nem autoriza telefone. Erro em qualquer linha desfaz o lote.
+    // Não envia mensagens; autoriza apenas os números explicitamente revisados. Erro em qualquer linha desfaz o lote.
     return {alreadyApproved:false,count:snap.clients.length,created,updated};
   },{isolationLevel:'Serializable',timeout:30000});
 }
