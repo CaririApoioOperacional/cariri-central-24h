@@ -15,7 +15,7 @@ export function planPreview(snapshot, {allowedCompanies, links = new Map(), exis
         !text(row.name, 300) || !row.name.trim() ||
         !row.address || addressKeys.some(k => !text(row.address[k], 500)) ||
         !Array.isArray(row.candidatePhones) || row.candidatePhones.length > 10 ||
-        row.candidatePhones.some(p => !phone(p))) throw new Error('Cadastro inválido ou fora do escopo');
+        row.candidatePhones.some(p => !phone(p)) || (row.authorizedPhones !== undefined && (!Array.isArray(row.authorizedPhones) || row.authorizedPhones.length > 10 || row.authorizedPhones.some(p => !phone(p) || !row.candidatePhones.includes(p))))) throw new Error('Cadastro inválido ou fora do escopo');
     seen.add(row.externalId);
     const candidates = [...new Set(row.candidatePhones)];
     for (const p of candidates) {
@@ -23,7 +23,7 @@ export function planPreview(snapshot, {allowedCompanies, links = new Map(), exis
       owners.get(p).add(row.externalId);
     }
     plans.push({externalId: row.externalId, action: links.has(row.externalId) ? 'REVIEW_UPDATE' : 'REVIEW_LINK_OR_CREATE',
-      candidatePhones: candidates.map(p => ({phone: p, authorized: false})),
+      candidatePhones: candidates.map(p => ({phone: p, authorized: Array.isArray(row.authorizedPhones) && row.authorizedPhones.includes(p)})),
       requiresManualReview: true});
   }
   for (const plan of plans) {
